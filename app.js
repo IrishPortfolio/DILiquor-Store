@@ -1,0 +1,397 @@
+// ==========================================
+// 1. SUPABASE CONFIGURATION & PIN
+// ==========================================
+const SUPABASE_URL = 'https://fmxibchlqctcsmtfviyd.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_m66uuJHkW9XA6MuQeEbeYw_BdHjvWwM';
+const STORE_PIN = '1234'; // Palitan mo ito ng secret PIN ninyo ng BF mo!
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let allProducts = [];
+let realtimeStarted = false;
+let autoRefreshTimer = null;
+let isSalesExpanded = false; // Nakatago muna by default
+
+// ==========================================
+// 2. PIN SECURITY CHECK
+// ==========================================
+function checkPin() {
+  const input = document.getElementById('pin-input').value;
+  if (input === STORE_PIN) {
+    document.getElementById('lock-screen').style.display = 'none';
+    document.getElementById('main-app').style.display = 'block';
+    sessionStorage.setItem('tindahan_unlocked', 'true');
+    initApp();
+  } else {
+    document.getElementById('pin-error').textContent = 'Maling PIN! Subukan ulit.';
+  }
+}
+
+if (sessionStorage.getItem('tindahan_unlocked') === 'true') {
+  document.getElementById('lock-screen').style.display = 'none';
+  document.getElementById('main-app').style.display = 'block';
+  initApp();
+}
+
+// ==========================================
+// 3. LOAD DATA & LIVE SYNC MULA SA SUPABASE
+// ==========================================
+async function initApp() {
+  setMonthLabel();
+  setDefaultSaleDate();
+  applySalesToggleUI();
+  await syncAllData();
+  setupLiveSync();
+  startAutoRefresh();
+}
+
+function toggleSalesHistory() {
+  isSalesExpanded = !isSalesExpanded;
+  applySalesToggleUI();
+}
+
+function applySalesToggleUI() {
+  const bodyEl = document.getElementById('sales-collapsible');
+  const btnEl = document.getElementById('toggle-sales-btn');
+  if (!bodyEl || !btnEl) return;
+
+  if (isSalesExpanded) {
+    bodyEl.style.display = 'block';
+    btnEl.textContent = '🙈 Hide Sales';
+  } else {
+    bodyEl.style.display = 'none';
+    btnEl.textContent = '👁️ View All Sales';
+  }
+}
+
+async function syncAllData() {
+  await Promise.all([
+    loadProducts(),
+    loadMonthlySales()
+  ]);
+  updateSyncLabel();
+}
+
+async function manualSync() {
+  const label = document.getElementById('last-synced-label');
+  if (label) label.textContent = 'Syncing...';
+  await syncAllData();
+}
+
+function updateSyncLabel() {
+  const label = document.getElementById('last-synced-label');
+  if (!label) return;
+  const now = new Date();
+  const timeStr = now.toLocaleTimeString('en-PH', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+  label.textContent = `Live • ${timeStr}`;
+}
+
+function setupLiveSync() {
+  if (realtimeStarted) return;
+  realtimeStarted = true;
+
+  db.channel('tindahan-live-channel')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'products' },
+      async () => {
+        await loadProducts();
+        updateSyncLabel();
+      }
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'sales' },
+      async () => {
+        await loadMonthlySales();
+        updateSyncLabel();
+      }
+    )
+    .subscribe();
+}
+
+function startAutoRefresh() {
+  if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+
+  autoRefreshTimer = setInterval(async () => {
+    if (!document.hidden && sessionStorage.getItem('tindahan_unlocked') === 'true') {
+      await syncAllData();
+    }
+  }, 30000);
+
+  document.addEventListener('visibilitychange', async () => {
+    if (!document.hidden && sessionStorage.getItem('tindahan_unlocked') === 'true') {
+      await syncAllData();
+    }
+  });
+}
+
+function setMonthLabel() {
+  const now = new Date();
+  const options = { month: 'long', year: 'numeric' };
+  document.getElementById('current-month-label').textContent = now.toLocaleDateString('en-US', options);
+}
+
+function setDefaultSaleDate() {
+  const dateInput = document.getElementById('sale-date');
+  if (!dateInput) return;
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  dateInput.value = `${year}-${month}-${day}`;
+}
+
+async function loadProducts() {
+  const { data, error } = await db
+    .from('products')
+    .select('*')
+    .order('name', { ascending: true });
+
+  if (error) {
+    console.error('Error loading products:', error);
+    return;
+  }
+
+  allProducts = data || [];
+  renderSeparateInventories(allProducts);
+  populateSaleDropdown(allProducts);
+  updateStats(allProducts);
+}
+
+function buildInventoryRows(items, tbody) {
+  tbody.innerHTML = '';
+  if (items.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#71717a;">Wala pang nakalagay na paninda rito.</td></tr>`;
+    return;
+  }
+
+  items.forEach(item => {
+    let statusBadge = `<span class="badge badge-ok">In Stock</span>`;
+    if (item.stock === 0) {
+      statusBadge = `<span class="badge badge-out">Out of Stock</span>`;
+    } else if (item.stock <= 5) {
+      statusBadge = `<span class="badge badge-low">Low Stock</span>`;
+    }
+
+    tbody.innerHTML += `
+      <tr>
+        <td><strong>${item.name}</strong></td>
+        <td>₱${Number(item.price).toFixed(2)}</td>
+        <td><strong>${item.stock}</strong> pcs</td>
+        <td>${statusBadge}</td>
+        <td>
+          <button class="btn-mini" onclick="restockItem(${item.id}, ${item.stock})">+ Restock</button>
+          <button class="btn-delete" onclick="deleteItem(${item.id}, '${item.name.replace(/'/g, "\\'")}')">Delete</button>
+        </td>
+      </tr>
+    `;
+  });
+}
+
+function renderSeparateInventories(products) {
+  const vapeKeyword = (document.getElementById('search-vape')?.value || '').toLowerCase();
+  const alakKeyword = (document.getElementById('search-alak')?.value || '').toLowerCase();
+
+  const vapeItems = products.filter(p => (p.category || 'Vape') === 'Vape' && p.name.toLowerCase().includes(vapeKeyword));
+  const alakItems = products.filter(p => p.category === 'Alak' && p.name.toLowerCase().includes(alakKeyword));
+
+  buildInventoryRows(vapeItems, document.getElementById('vape-inventory-body'));
+  buildInventoryRows(alakItems, document.getElementById('alak-inventory-body'));
+}
+
+function populateSaleDropdown(products) {
+  const select = document.getElementById('sale-product');
+  select.innerHTML = '<option value="">-- Pumili ng item --</option>';
+
+  const vapeGroup = document.createElement('optgroup');
+  vapeGroup.label = '💨 Vape / Pods';
+
+  const alakGroup = document.createElement('optgroup');
+  alakGroup.label = '🍾 Alak (Liquor)';
+
+  products.forEach(item => {
+    if (item.stock > 0) {
+      const opt = document.createElement('option');
+      opt.value = item.id;
+      opt.textContent = `${item.name} (₱${item.price} - ${item.stock} left)`;
+      if (item.category === 'Alak') {
+        alakGroup.appendChild(opt);
+      } else {
+        vapeGroup.appendChild(opt);
+      }
+    }
+  });
+
+  if (vapeGroup.children.length > 0) select.appendChild(vapeGroup);
+  if (alakGroup.children.length > 0) select.appendChild(alakGroup);
+}
+
+function updateStats(products) {
+  const lowStock = products.filter(p => p.stock <= 5).length;
+  document.getElementById('low-stock-count').textContent = lowStock;
+}
+
+// ==========================================
+// 4. ADD NEW PRODUCT, RESTOCK & DELETE
+// ==========================================
+document.getElementById('product-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const category = document.getElementById('prod-category').value;
+  const name = document.getElementById('prod-name').value.trim();
+  const price = parseFloat(document.getElementById('prod-price').value);
+  const stock = parseInt(document.getElementById('prod-stock').value);
+
+  const { error } = await db.from('products').insert([{ category, name, price, stock }]);
+
+  if (error) {
+    alert('Error sa pag-save: ' + error.message);
+  } else {
+    document.getElementById('product-form').reset();
+    await syncAllData();
+  }
+});
+
+async function restockItem(id, currentStock) {
+  const addQty = prompt('Ilang piraso ang idadagdag sa stock?');
+  if (!addQty || isNaN(addQty) || parseInt(addQty) <= 0) return;
+
+  const newStock = currentStock + parseInt(addQty);
+  const { error } = await db.from('products').update({ stock: newStock }).eq('id', id);
+
+  if (!error) await syncAllData();
+}
+
+async function deleteItem(id, name) {
+  const isConfirmed = confirm(`Sigurado ka bang gusto mong i-delete ang "${name}" sa inventory?`);
+  if (!isConfirmed) return;
+
+  const { error } = await db.from('products').delete().eq('id', id);
+
+  if (error) {
+    alert('Error sa pag-delete: ' + error.message);
+  } else {
+    await syncAllData();
+  }
+}
+
+// ==========================================
+// 5. RECORD A SALE & SEPARATE MONTHLY SALES
+// ==========================================
+document.getElementById('sale-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const productId = parseInt(document.getElementById('sale-product').value);
+  const qty = parseInt(document.getElementById('sale-qty').value);
+  const selectedDate = document.getElementById('sale-date').value;
+
+  const product = allProducts.find(p => p.id === productId);
+  if (!product) return;
+
+  if (qty > product.stock) {
+    alert(`Kulang ang stock! ${product.stock} piraso na lang ang natitira.`);
+    return;
+  }
+
+  const totalAmount = product.price * qty;
+  const newStock = product.stock - qty;
+  const category = product.category || 'Vape';
+
+  const now = new Date();
+  const [y, m, d] = selectedDate.split('-').map(Number);
+  const saleDateTime = new Date(
+    y,
+    m - 1,
+    d,
+    now.getHours(),
+    now.getMinutes(),
+    now.getSeconds()
+  ).toISOString();
+
+  const { error: saleError } = await db.from('sales').insert([{
+    category: category,
+    product_name: product.name,
+    quantity: qty,
+    total_amount: totalAmount,
+    created_at: saleDateTime
+  }]);
+
+  if (saleError) {
+    alert('Error sa pag-record ng benta: ' + saleError.message);
+    return;
+  }
+
+  await db.from('products').update({ stock: newStock }).eq('id', productId);
+
+  document.getElementById('sale-form').reset();
+  setDefaultSaleDate();
+  await syncAllData();
+});
+
+async function loadMonthlySales() {
+  const now = new Date();
+  const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+
+  const { data, error } = await db
+    .from('sales')
+    .select('*')
+    .gte('created_at', firstDayOfMonth)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Error loading sales:', error);
+    return;
+  }
+
+  const salesList = data || [];
+  let vapeTotal = 0;
+  let alakTotal = 0;
+  const salesBody = document.getElementById('sales-body');
+  salesBody.innerHTML = '';
+
+  salesList.forEach(sale => {
+    const amount = Number(sale.total_amount);
+    const cat = sale.category || 'Vape';
+
+    if (cat === 'Alak') {
+      alakTotal += amount;
+    } else {
+      vapeTotal += amount;
+    }
+
+    const catBadge = cat === 'Alak'
+      ? `<span class="badge cat-alak">🍾 Alak</span>`
+      : `<span class="badge cat-vape">💨 Vape</span>`;
+
+    const dateStr = new Date(sale.created_at).toLocaleDateString('en-PH', {
+      month: 'short', day: 'numeric', year: 'numeric'
+    });
+
+    salesBody.innerHTML += `
+      <tr>
+        <td>${dateStr}</td>
+        <td>${catBadge}</td>
+        <td><strong>${sale.product_name}</strong></td>
+        <td>${sale.quantity}</td>
+        <td><strong>₱${amount.toFixed(2)}</strong></td>
+      </tr>
+    `;
+  });
+
+  const summaryEl = document.getElementById('sales-summary-text');
+  if (summaryEl) {
+    summaryEl.textContent = `${salesList.length} recorded sale${salesList.length === 1 ? '' : 's'} • I-click ang button para makita ang listahan`;
+  }
+
+  const overallTotal = vapeTotal + alakTotal;
+  document.getElementById('vape-sales').textContent = `₱${vapeTotal.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+  document.getElementById('alak-sales').textContent = `₱${alakTotal.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+  document.getElementById('monthly-sales').textContent = `₱${overallTotal.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+}
+
+function filterInventory() {
+  renderSeparateInventories(allProducts);
+}

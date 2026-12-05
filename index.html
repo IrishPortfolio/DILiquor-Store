@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tindahan Tracker & POS</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- PIN Lock Screen -->
+  <div id="lock-screen" class="lock-overlay">
+    <div class="lock-card">
+      <div class="lock-icon">🏪</div>
+      <h2>Tindahan Monitoring</h2>
+      <p>Ilagay ang Store PIN para pumasok</p>
+      <input type="password" id="pin-input" placeholder="••••" maxlength="6" />
+      <button onclick="checkPin()" class="btn-primary">Buksan ang System</button>
+      <p id="pin-error" class="error-text"></p>
+    </div>
+  </div>
+
+  <!-- Main App Container -->
+  <div class="container" id="main-app" style="display: none;">
+    <header class="topbar">
+      <div>
+        <h1>🏪 Tindahan Tracker</h1>
+        <p class="subtitle">Real-time Vape & Alak Inventory + Monthly Sales</p>
+      </div>
+      <div class="header-actions">
+        <div class="sync-status" title="Live database sync active">
+          <span class="live-dot"></span>
+          <span id="last-synced-label">Live • Syncing...</span>
+        </div>
+        <button type="button" class="btn-sync" onclick="manualSync()">🔄 Sync Now</button>
+        <div class="month-badge" id="current-month-label">December 2026</div>
+      </div>
+    </header>
+
+    <!-- Hiwalay na Sales Boxes + Stats -->
+    <section class="stats-grid">
+      <div class="stat-card highlight">
+        <span class="stat-label">💨 Vape Monthly Sales</span>
+        <h2 class="stat-value" id="vape-sales">₱0.00</h2>
+      </div>
+      <div class="stat-card liquor-highlight">
+        <span class="stat-label">🍾 Alak Monthly Sales</span>
+        <h2 class="stat-value" id="alak-sales">₱0.00</h2>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">💰 Total Monthly Sales</span>
+        <h2 class="stat-value" id="monthly-sales">₱0.00</h2>
+      </div>
+      <div class="stat-card warning">
+        <span class="stat-label">⚠️ Low Stock (≤ 5 pcs)</span>
+        <h2 class="stat-value" id="low-stock-count">0</h2>
+      </div>
+    </section>
+
+    <!-- Forms: Record Sale & Add Product -->
+    <div class="action-grid">
+      <!-- Record a Sale -->
+      <section class="card">
+        <h3>🛒 Mag-record ng Benta</h3>
+        <form id="sale-form">
+          <div class="form-group">
+            <label>Piliin ang Paninda</label>
+            <select id="sale-product" required>
+              <option value="">-- Pumili ng item --</option>
+            </select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Ilang Piraso (Qty)</label>
+              <input type="number" id="sale-qty" min="1" value="1" required />
+            </div>
+            <div class="form-group">
+              <label>Petsa ng Benta</label>
+              <input type="date" id="sale-date" required />
+            </div>
+          </div>
+          <button type="submit" class="btn-primary">I-save ang Benta</button>
+        </form>
+      </section>
+
+      <!-- Add New Product -->
+      <section class="card">
+        <h3>📦 Magdagdag ng Bagong Paninda</h3>
+        <form id="product-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Category</label>
+              <select id="prod-category" required>
+                <option value="Vape">💨 Vape / Pods</option>
+                <option value="Alak">🍾 Alak (Liquor)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Pangalan ng Paninda</label>
+              <input type="text" id="prod-name" placeholder="Hal. Alfonso Light / Elite X" required />
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Presyo (₱)</label>
+              <input type="number" id="prod-price" step="0.01" min="1" placeholder="300.00" required />
+            </div>
+            <div class="form-group">
+              <label>Initial Stock</label>
+              <input type="number" id="prod-stock" min="0" placeholder="20" required />
+            </div>
+          </div>
+          <button type="submit" class="btn-secondary">Idagdag sa Inventory</button>
+        </form>
+      </section>
+    </div>
+
+    <!-- Box 1: Vape Inventory -->
+    <section class="card table-card">
+      <div class="table-header">
+        <h3>💨 Vape & Pods Inventory</h3>
+        <input type="text" id="search-vape" placeholder="Maghanap ng vape..." onkeyup="filterInventory()" />
+      </div>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Paninda</th>
+              <th>Presyo</th>
+              <th>Natitirang Stock</th>
+              <th>Status</th>
+              <th>Restock / Action</th>
+            </tr>
+          </thead>
+          <tbody id="vape-inventory-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Box 2: Alak Inventory -->
+    <section class="card table-card">
+      <div class="table-header">
+        <h3>🍾 Alak (Liquor) Inventory</h3>
+        <input type="text" id="search-alak" placeholder="Maghanap ng alak..." onkeyup="filterInventory()" />
+      </div>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>Paninda</th>
+              <th>Presyo</th>
+              <th>Natitirang Stock</th>
+              <th>Status</th>
+              <th>Restock / Action</th>
+            </tr>
+          </thead>
+          <tbody id="alak-inventory-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Recent Sales History (Collapsible) -->
+    <section class="card table-card">
+      <div class="table-header">
+        <div>
+          <h3>🧾 Recent Sales (Ngayong Buwan)</h3>
+          <p class="table-subtext" id="sales-summary-text">Nakatago muna • 0 sales</p>
+        </div>
+        <button type="button" class="btn-toggle" id="toggle-sales-btn" onclick="toggleSalesHistory()">
+          👁️ View All Sales
+        </button>
+      </div>
+
+      <div id="sales-collapsible" class="collapsible-body" style="display: none;">
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Petsa</th>
+                <th>Category</th>
+                <th>Paninda</th>
+                <th>Qty</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody id="sales-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
