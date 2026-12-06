@@ -113,7 +113,7 @@ body {
    MAIN CONTAINER & TOP HEADER
    ========================================== */
 .container {
-  max-width: 1180px;
+  max-width: 1220px;
   margin: 0 auto;
   padding: 28px 20px 60px;
 }
@@ -293,12 +293,12 @@ body {
 }
 
 /* ==========================================
-   FORMS & ACTION GRID
+   FORMS & ACTION GRID (3 CARDS)
    ========================================== */
 .action-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 18px;
   margin-bottom: 24px;
 }
 
@@ -310,11 +310,15 @@ body {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
+.restock-card {
+  border-color: var(--border-gold);
+}
+
 .card h3 {
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   font-weight: 700;
   color: var(--gold-light);
-  margin-bottom: 18px;
+  margin-bottom: 16px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -332,7 +336,7 @@ body {
 
 .form-group label {
   display: block;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-secondary);
   margin-bottom: 6px;
@@ -341,12 +345,12 @@ body {
 input,
 select {
   width: 100%;
-  padding: 11px 14px;
+  padding: 11px 12px;
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   color: var(--text-primary);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   outline: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -536,7 +540,6 @@ tbody tr:last-child td {
 }
 
 /* Action Mini Buttons */
-.btn-mini,
 .btn-delete {
   width: auto;
   padding: 6px 12px;
@@ -545,20 +548,6 @@ tbody tr:last-child td {
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
-}
-
-.btn-mini {
-  background: rgba(212, 175, 55, 0.14);
-  color: var(--gold-light);
-  border: 1px solid var(--border-gold);
-  margin-right: 4px;
-}
-
-.btn-mini:hover {
-  background: rgba(212, 175, 55, 0.26);
-}
-
-.btn-delete {
   background: var(--danger-bg);
   color: var(--danger-text);
   border: 1px solid rgba(248, 113, 113, 0.25);
@@ -643,12 +632,5 @@ tbody tr:last-child td {
   td {
     padding: 11px 10px;
     font-size: 0.82rem;
-  }
-
-  .btn-mini,
-  .btn-delete {
-    padding: 6px 9px;
-    font-size: 0.74rem;
-    margin-bottom: 4px;
   }
 }
