@@ -3,7 +3,7 @@
 // ==========================================
 const SUPABASE_URL = 'https://fmxibchlqctcsmtfviyd.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_m66uuJHkW9XA6MuQeEbeYw_BdHjvWwM';
-const STORE_PIN = '1234'; // Palitan mo ito ng secret PIN ninyo ng BF mo!
+const STORE_PIN = '2025'; // Palitan mo ito ng secret PIN ninyo ng BF mo!
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
