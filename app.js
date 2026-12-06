@@ -10,8 +10,7 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let allProducts = [];
 let realtimeStarted = false;
 let autoRefreshTimer = null;
-let isSalesExpanded = false;
-let isRestockExpanded = false;
+let isAddProdExpanded = false;
 
 // ==========================================
 // 2. PIN SECURITY CHECK
@@ -35,7 +34,49 @@ if (sessionStorage.getItem('tindahan_unlocked') === 'true') {
 }
 
 // ==========================================
-// 3. RECEIPT MODAL PREVIEW
+// 3. TAB SWITCHER & COLLAPSIBLE ADD PRODUCT
+// ==========================================
+function switchTab(tabName) {
+  const panels = document.querySelectorAll('.tab-panel');
+  const buttons = document.querySelectorAll('.nav-tab');
+
+  panels.forEach(panel => {
+    panel.style.display = 'none';
+  });
+
+  buttons.forEach(btn => {
+    btn.classList.remove('active');
+    if (btn.dataset.tab === tabName) {
+      btn.classList.add('active');
+    }
+  });
+
+  const activePanel = document.getElementById(`tab-${tabName}`);
+  if (activePanel) {
+    activePanel.style.display = 'block';
+  }
+
+  sessionStorage.setItem('tindahan_active_tab', tabName);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function toggleAddProductForm() {
+  isAddProdExpanded = !isAddProdExpanded;
+  const bodyEl = document.getElementById('addprod-collapsible');
+  const btnEl = document.getElementById('toggle-addprod-btn');
+  if (!bodyEl || !btnEl) return;
+
+  if (isAddProdExpanded) {
+    bodyEl.style.display = 'block';
+    btnEl.textContent = '✕ Isara';
+  } else {
+    bodyEl.style.display = 'none';
+    btnEl.textContent = '➕ Magdagdag';
+  }
+}
+
+// ==========================================
+// 4. RECEIPT MODAL PREVIEW
 // ==========================================
 function openReceiptModal(url, titleText) {
   const modal = document.getElementById('receipt-modal');
@@ -58,54 +99,18 @@ function closeReceiptModal() {
 }
 
 // ==========================================
-// 4. LOAD DATA & LIVE SYNC MULA SA SUPABASE
+// 5. LOAD DATA & LIVE SYNC MULA SA SUPABASE
 // ==========================================
 async function initApp() {
   setMonthLabel();
   setDefaultSaleDate();
-  applySalesToggleUI();
-  applyRestockToggleUI();
+
+  const savedTab = sessionStorage.getItem('tindahan_active_tab') || 'dashboard';
+  switchTab(savedTab);
+
   await syncAllData();
   setupLiveSync();
   startAutoRefresh();
-}
-
-function toggleSalesHistory() {
-  isSalesExpanded = !isSalesExpanded;
-  applySalesToggleUI();
-}
-
-function applySalesToggleUI() {
-  const bodyEl = document.getElementById('sales-collapsible');
-  const btnEl = document.getElementById('toggle-sales-btn');
-  if (!bodyEl || !btnEl) return;
-
-  if (isSalesExpanded) {
-    bodyEl.style.display = 'block';
-    btnEl.textContent = '🙈 Hide Sales';
-  } else {
-    bodyEl.style.display = 'none';
-    btnEl.textContent = '👁️ View All Sales';
-  }
-}
-
-function toggleRestockHistory() {
-  isRestockExpanded = !isRestockExpanded;
-  applyRestockToggleUI();
-}
-
-function applyRestockToggleUI() {
-  const bodyEl = document.getElementById('restock-collapsible');
-  const btnEl = document.getElementById('toggle-restock-btn');
-  if (!bodyEl || !btnEl) return;
-
-  if (isRestockExpanded) {
-    bodyEl.style.display = 'block';
-    btnEl.textContent = '🙈 Hide Restock Logs';
-  } else {
-    bodyEl.style.display = 'none';
-    btnEl.textContent = '👁️ View Restock Logs';
-  }
 }
 
 async function syncAllData() {
@@ -128,8 +133,7 @@ function updateSyncLabel() {
   const now = new Date();
   const timeStr = now.toLocaleTimeString('en-PH', {
     hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit'
+    minute: '2-digit'
   });
   label.textContent = `Live • ${timeStr}`;
 }
@@ -306,7 +310,7 @@ function updateStats(products) {
 }
 
 // ==========================================
-// 5. DEDICATED RESTOCK FORM + RECEIPT UPLOAD
+// 6. DEDICATED RESTOCK FORM + RECEIPT UPLOAD
 // ==========================================
 document.getElementById('restock-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -389,7 +393,7 @@ document.getElementById('restock-form').addEventListener('submit', async (e) => 
 });
 
 // ==========================================
-// 6. ADD NEW PRODUCT & DELETE
+// 7. ADD NEW PRODUCT & DELETE
 // ==========================================
 document.getElementById('product-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -422,7 +426,7 @@ async function deleteItem(id, name) {
 }
 
 // ==========================================
-// 7. RECORD A SALE & NET MONTHLY SALES
+// 8. RECORD A SALE & NET MONTHLY SALES
 // ==========================================
 document.getElementById('sale-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -501,6 +505,10 @@ async function loadMonthlyFinancials() {
   const salesBody = document.getElementById('sales-body');
   salesBody.innerHTML = '';
 
+  if (salesList.length === 0) {
+    salesBody.innerHTML = `<tr><td colspan="5" style="text-align:center; color:#71717a;">Wala pang naka-record na benta ngayong buwan.</td></tr>`;
+  }
+
   salesList.forEach(sale => {
     const amount = Number(sale.total_amount);
     const cat = sale.category || 'Vape';
@@ -516,7 +524,7 @@ async function loadMonthlyFinancials() {
       : `<span class="badge cat-vape">💨 Vape</span>`;
 
     const dateStr = new Date(sale.created_at).toLocaleDateString('en-PH', {
-      month: 'short', day: 'numeric', year: 'numeric'
+      month: 'short', day: 'numeric'
     });
 
     salesBody.innerHTML += `
@@ -533,7 +541,12 @@ async function loadMonthlyFinancials() {
   let vapeRestockCost = 0;
   let alakRestockCost = 0;
   const restockBody = document.getElementById('restock-body');
-  if (restockBody) restockBody.innerHTML = '';
+  if (restockBody) {
+    restockBody.innerHTML = '';
+    if (restockList.length === 0) {
+      restockBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#71717a;">Wala pang restock record ngayong buwan.</td></tr>`;
+    }
+  }
 
   restockList.forEach(item => {
     const cost = Number(item.cost_amount);
@@ -551,19 +564,19 @@ async function loadMonthlyFinancials() {
         : `<span class="badge cat-vape">💨 Vape</span>`;
 
       const dateStr = new Date(item.created_at).toLocaleDateString('en-PH', {
-        month: 'short', day: 'numeric', year: 'numeric'
+        month: 'short', day: 'numeric'
       });
 
       const receiptCell = item.receipt_url
-        ? `<button type="button" class="btn-receipt" onclick="openReceiptModal('${item.receipt_url}', '🧾 ${item.product_name.replace(/'/g, "\\'")} (${dateStr})')">🧾 View Receipt</button>`
-        : `<span style="color:#71717a; font-size:0.78rem;">Walang photo</span>`;
+        ? `<button type="button" class="btn-receipt" onclick="openReceiptModal('${item.receipt_url}', '🧾 ${item.product_name.replace(/'/g, "\\'")} (${dateStr})')">🧾 Resibo</button>`
+        : `<span style="color:#71717a; font-size:0.75rem;">—</span>`;
 
       restockBody.innerHTML += `
         <tr>
           <td>${dateStr}</td>
           <td>${catBadge}</td>
           <td><strong>${item.product_name}</strong></td>
-          <td>+${item.quantity} pcs</td>
+          <td>+${item.quantity}</td>
           <td style="color:#f87171;"><strong>-₱${cost.toFixed(2)}</strong></td>
           <td>${receiptCell}</td>
         </tr>
@@ -573,12 +586,12 @@ async function loadMonthlyFinancials() {
 
   const summaryEl = document.getElementById('sales-summary-text');
   if (summaryEl) {
-    summaryEl.textContent = `${salesList.length} recorded sale${salesList.length === 1 ? '' : 's'} • I-click ang button para makita ang listahan`;
+    summaryEl.textContent = `${salesList.length} recorded sale${salesList.length === 1 ? '' : 's'} ngayong buwan`;
   }
 
   const restockSummaryEl = document.getElementById('restock-summary-text');
   if (restockSummaryEl) {
-    restockSummaryEl.textContent = `${restockList.length} restock expense${restockList.length === 1 ? '' : 's'} • I-click ang button para makita ang listahan`;
+    restockSummaryEl.textContent = `${restockList.length} restock log${restockList.length === 1 ? '' : 's'} ngayong buwan`;
   }
 
   const vapeNet = vapeGross - vapeRestockCost;
