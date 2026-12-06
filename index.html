@@ -27,7 +27,7 @@
     <header class="topbar">
       <div>
         <h1>🏪 Tindahan Tracker</h1>
-        <p class="subtitle">Real-time Vape & Alak Inventory + Monthly Sales</p>
+        <p class="subtitle">Real-time Vape & Alak Inventory + Net Monthly Sales</p>
       </div>
       <div class="header-actions">
         <div class="sync-status" title="Live database sync active">
@@ -39,23 +39,27 @@
       </div>
     </header>
 
-    <!-- Hiwalay na Sales Boxes + Stats -->
+    <!-- Hiwalay na Net Sales Boxes (Bawas na ang Restock Gastos) -->
     <section class="stats-grid">
       <div class="stat-card highlight">
-        <span class="stat-label">💨 Vape Monthly Sales</span>
+        <span class="stat-label">💨 Vape Net Sales</span>
         <h2 class="stat-value" id="vape-sales">₱0.00</h2>
+        <span class="stat-sub" id="vape-restock-sub">Restock: -₱0.00</span>
       </div>
       <div class="stat-card liquor-highlight">
-        <span class="stat-label">🍾 Alak Monthly Sales</span>
+        <span class="stat-label">🍾 Alak Net Sales</span>
         <h2 class="stat-value" id="alak-sales">₱0.00</h2>
+        <span class="stat-sub dark-sub" id="alak-restock-sub">Restock: -₱0.00</span>
       </div>
       <div class="stat-card">
-        <span class="stat-label">💰 Total Monthly Sales</span>
+        <span class="stat-label">💰 Total Net Sales</span>
         <h2 class="stat-value" id="monthly-sales">₱0.00</h2>
+        <span class="stat-sub" id="total-restock-sub">Total Restock: -₱0.00</span>
       </div>
       <div class="stat-card warning">
         <span class="stat-label">⚠️ Low Stock (≤ 5 pcs)</span>
         <h2 class="stat-value" id="low-stock-count">0</h2>
+        <span class="stat-sub">Items na paubos na</span>
       </div>
     </section>
 
@@ -186,6 +190,36 @@
               </tr>
             </thead>
             <tbody id="sales-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Restock / Gastos History (Collapsible) -->
+    <section class="card table-card">
+      <div class="table-header">
+        <div>
+          <h3>📉 Restock & Gastos History (Bawas sa Sales)</h3>
+          <p class="table-subtext" id="restock-summary-text">Nakatago muna • 0 restock logs</p>
+        </div>
+        <button type="button" class="btn-toggle" id="toggle-restock-btn" onclick="toggleRestockHistory()">
+          👁️ View Restock Logs
+        </button>
+      </div>
+
+      <div id="restock-collapsible" class="collapsible-body" style="display: none;">
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Petsa</th>
+                <th>Category</th>
+                <th>Paninda</th>
+                <th>Added Qty</th>
+                <th>Gastos (Ibawas)</th>
+              </tr>
+            </thead>
+            <tbody id="restock-body"></tbody>
           </table>
         </div>
       </div>
