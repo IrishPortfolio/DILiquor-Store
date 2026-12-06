@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Tindahan Tracker & POS</title>
+  <link rel="icon" type="image/png" href="logo.png" />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="style.css" />
@@ -13,7 +14,7 @@
   <!-- PIN Lock Screen -->
   <div id="lock-screen" class="lock-overlay">
     <div class="lock-card">
-      <div class="lock-icon">🏪</div>
+      <img src="logo.png" alt="Shop Logo" class="lock-logo" />
       <h2>Tindahan Monitoring</h2>
       <p>Ilagay ang Store PIN para pumasok</p>
       <input type="password" id="pin-input" placeholder="••••" maxlength="6" />
@@ -25,9 +26,12 @@
   <!-- Main App Container -->
   <div class="container" id="main-app" style="display: none;">
     <header class="topbar">
-      <div>
-        <h1>🏪 Tindahan Tracker</h1>
-        <p class="subtitle">Real-time Vape & Alak Inventory + Net Monthly Sales</p>
+      <div class="brand-header">
+        <img src="logo.png" alt="Shop Logo" class="shop-logo" />
+        <div>
+          <h1>Tindahan Tracker</h1>
+          <p class="subtitle">Real-time Vape & Alak Inventory + Net Monthly Sales</p>
+        </div>
       </div>
       <div class="header-actions">
         <div class="sync-status" title="Live database sync active">
