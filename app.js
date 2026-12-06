@@ -189,6 +189,7 @@ async function loadProducts() {
   allProducts = data || [];
   renderSeparateInventories(allProducts);
   populateSaleDropdown(allProducts);
+  populateRestockDropdown();
   updateStats(allProducts);
 }
 
@@ -214,7 +215,6 @@ function buildInventoryRows(items, tbody) {
         <td><strong>${item.stock}</strong> pcs</td>
         <td>${statusBadge}</td>
         <td>
-          <button class="btn-mini" onclick="restockItem(${item.id})">+ Restock</button>
           <button class="btn-delete" onclick="deleteItem(${item.id}, '${item.name.replace(/'/g, "\\'")}')">Delete</button>
         </td>
       </tr>
@@ -260,13 +260,76 @@ function populateSaleDropdown(products) {
   if (alakGroup.children.length > 0) select.appendChild(alakGroup);
 }
 
+function populateRestockDropdown() {
+  const catSelect = document.getElementById('restock-category');
+  const prodSelect = document.getElementById('restock-product');
+  if (!catSelect || !prodSelect) return;
+
+  const selectedCat = catSelect.value;
+  prodSelect.innerHTML = '<option value="">-- Pumili ng item --</option>';
+
+  const filtered = allProducts.filter(p => (p.category || 'Vape') === selectedCat);
+  filtered.forEach(item => {
+    const opt = document.createElement('option');
+    opt.value = item.id;
+    opt.textContent = `${item.name} (Stock: ${item.stock})`;
+    prodSelect.appendChild(opt);
+  });
+}
+
 function updateStats(products) {
   const lowStock = products.filter(p => p.stock <= 5).length;
   document.getElementById('low-stock-count').textContent = lowStock;
 }
 
 // ==========================================
-// 4. ADD NEW PRODUCT, RESTOCK (-SALES) & DELETE
+// 4. DEDICATED RESTOCK FORM (-SALES BY CATEGORY)
+// ==========================================
+document.getElementById('restock-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const category = document.getElementById('restock-category').value;
+  const productId = parseInt(document.getElementById('restock-product').value);
+  const addQty = parseInt(document.getElementById('restock-qty').value);
+  const costAmount = parseFloat(document.getElementById('restock-cost').value) || 0;
+
+  const product = allProducts.find(p => p.id === productId);
+  if (!product) {
+    alert('Pumili muna ng panindang ire-restock.');
+    return;
+  }
+
+  const newStock = product.stock + addQty;
+
+  const { error: stockErr } = await db
+    .from('products')
+    .update({ stock: newStock })
+    .eq('id', productId);
+
+  if (stockErr) {
+    alert('Error sa pag-update ng stock: ' + stockErr.message);
+    return;
+  }
+
+  const { error: restockErr } = await db
+    .from('restocks')
+    .insert([{
+      category: category,
+      product_name: product.name,
+      quantity: addQty,
+      cost_amount: costAmount
+    }]);
+
+  if (restockErr) {
+    alert('Na-update ang stock pero may error sa pag-record ng gastos: ' + restockErr.message);
+  }
+
+  document.getElementById('restock-qty').value = '';
+  document.getElementById('restock-cost').value = '';
+  await syncAllData();
+});
+
+// ==========================================
+// 5. ADD NEW PRODUCT & DELETE
 // ==========================================
 document.getElementById('product-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -285,51 +348,6 @@ document.getElementById('product-form').addEventListener('submit', async (e) => 
   }
 });
 
-async function restockItem(id) {
-  const product = allProducts.find(p => p.id === id);
-  if (!product) return;
-
-  const addQtyStr = prompt(`Restock: ${product.name}\nIlang piraso ang idadagdag sa stock?`);
-  if (!addQtyStr || isNaN(addQtyStr) || parseInt(addQtyStr) <= 0) return;
-  const addQty = parseInt(addQtyStr);
-
-  const costStr = prompt(
-    `Magkano ang kabuuang gastos sa pag-restock ng ${addQty} pcs na ${product.name} (₱)?\n(Automatic itong ibabawas sa ${product.category || 'Vape'} Sales. Ilagay ang 0 kung walang ibabawas.)`,
-    '0'
-  );
-  if (costStr === null) return;
-  const costAmount = parseFloat(costStr) || 0;
-
-  if (costAmount < 0) {
-    alert('Hindi pwedeng negative ang gastos.');
-    return;
-  }
-
-  const newStock = product.stock + addQty;
-  const category = product.category || 'Vape';
-
-  const { error: stockErr } = await db.from('products').update({ stock: newStock }).eq('id', id);
-  if (stockErr) {
-    alert('Error sa pag-update ng stock: ' + stockErr.message);
-    return;
-  }
-
-  if (costAmount > 0) {
-    const { error: restockErr } = await db.from('restocks').insert([{
-      category: category,
-      product_name: product.name,
-      quantity: addQty,
-      cost_amount: costAmount
-    }]);
-
-    if (restockErr) {
-      alert('Na-update ang stock pero may error sa pagbawas ng gastos: ' + restockErr.message);
-    }
-  }
-
-  await syncAllData();
-}
-
 async function deleteItem(id, name) {
   const isConfirmed = confirm(`Sigurado ka bang gusto mong i-delete ang "${name}" sa inventory?`);
   if (!isConfirmed) return;
@@ -344,7 +362,7 @@ async function deleteItem(id, name) {
 }
 
 // ==========================================
-// 5. RECORD A SALE & NET MONTHLY SALES
+// 6. RECORD A SALE & NET MONTHLY SALES
 // ==========================================
 document.getElementById('sale-form').addEventListener('submit', async (e) => {
   e.preventDefault();
