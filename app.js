@@ -3,7 +3,7 @@
 // ==========================================
 const SUPABASE_URL = 'https://fmxibchlqctcsmtfviyd.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_m66uuJHkW9XA6MuQeEbeYw_BdHjvWwM';
-const STORE_PIN = '2025'; // Palitan mo ito ng secret PIN ninyo ng BF mo!
+const STORE_PIN = '1234'; // Palitan mo ito ng secret PIN ninyo ng BF mo!
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -293,7 +293,7 @@ function populateRestockDropdown() {
   if (!catSelect || !prodSelect) return;
 
   const selectedCat = catSelect.value;
-  prodSelect.innerHTML = '<option value="">-- Pumili ng item --</option>';
+  prodSelect.innerHTML = '<option value="">-- Pumili sa existing --</option>';
 
   const filtered = allProducts.filter(p => (p.category || 'Vape') === selectedCat);
   filtered.forEach(item => {
@@ -302,6 +302,36 @@ function populateRestockDropdown() {
     opt.textContent = `${item.name} (Stock: ${item.stock})`;
     prodSelect.appendChild(opt);
   });
+
+  handleRestockSelectChange();
+}
+
+function handleRestockSelectChange() {
+  const prodSelect = document.getElementById('restock-product');
+  const customInput = document.getElementById('restock-custom-name');
+  const priceGroup = document.getElementById('custom-price-group');
+  if (!prodSelect || !customInput || !priceGroup) return;
+
+  if (prodSelect.value) {
+    customInput.value = '';
+    priceGroup.style.display = 'none';
+  } else if (customInput.value.trim()) {
+    priceGroup.style.display = 'block';
+  }
+}
+
+function handleCustomNameInput() {
+  const prodSelect = document.getElementById('restock-product');
+  const customInput = document.getElementById('restock-custom-name');
+  const priceGroup = document.getElementById('custom-price-group');
+  if (!prodSelect || !customInput || !priceGroup) return;
+
+  if (customInput.value.trim()) {
+    prodSelect.value = '';
+    priceGroup.style.display = 'block';
+  } else {
+    priceGroup.style.display = 'none';
+  }
 }
 
 function updateStats(products) {
@@ -310,21 +340,38 @@ function updateStats(products) {
 }
 
 // ==========================================
-// 6. DEDICATED RESTOCK FORM + RECEIPT UPLOAD
+// 6. RESTOCK FORM (EXISTING OR MANUAL NEW ITEM + RECEIPT)
 // ==========================================
 document.getElementById('restock-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const submitBtn = document.getElementById('restock-submit-btn');
   const category = document.getElementById('restock-category').value;
-  const productId = parseInt(document.getElementById('restock-product').value);
+  const selectedId = document.getElementById('restock-product').value;
+  const customName = document.getElementById('restock-custom-name').value.trim();
+  const newItemPrice = parseFloat(document.getElementById('restock-new-price')?.value) || 0;
   const addQty = parseInt(document.getElementById('restock-qty').value);
   const costAmount = parseFloat(document.getElementById('restock-cost').value) || 0;
   const receiptInput = document.getElementById('restock-receipt');
   const receiptFile = receiptInput?.files?.[0] || null;
 
-  const product = allProducts.find(p => p.id === productId);
-  if (!product) {
-    alert('Pumili muna ng panindang ire-restock.');
+  let targetName = '';
+  let existingProduct = null;
+
+  if (selectedId) {
+    existingProduct = allProducts.find(p => p.id === parseInt(selectedId));
+    if (!existingProduct) {
+      alert('Hindi mahanap ang napiling paninda.');
+      return;
+    }
+    targetName = existingProduct.name;
+  } else if (customName) {
+    // Kung na-type na ang pangalan, tingnan kung may kapareho nang pangalan sa category na iyon
+    existingProduct = allProducts.find(
+      p => p.name.toLowerCase() === customName.toLowerCase() && (p.category || 'Vape') === category
+    );
+    targetName = existingProduct ? existingProduct.name : customName;
+  } else {
+    alert('Pumili sa existing paninda o mag-type nang mano-mano ng pangalan.');
     return;
   }
 
@@ -355,25 +402,44 @@ document.getElementById('restock-form').addEventListener('submit', async (e) => 
     uploadedReceiptUrl = publicUrlData?.publicUrl || null;
   }
 
-  const newStock = product.stock + addQty;
+  // 1. I-update ang existing stock o gumawa ng bagong product row
+  if (existingProduct) {
+    const newStock = existingProduct.stock + addQty;
+    const { error: stockErr } = await db
+      .from('products')
+      .update({ stock: newStock })
+      .eq('id', existingProduct.id);
 
-  const { error: stockErr } = await db
-    .from('products')
-    .update({ stock: newStock })
-    .eq('id', productId);
+    if (stockErr) {
+      alert('Error sa pag-update ng stock: ' + stockErr.message);
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'I-save ang Restock';
+      return;
+    }
+  } else {
+    const { error: insertProdErr } = await db
+      .from('products')
+      .insert([{
+        category: category,
+        name: targetName,
+        price: newItemPrice,
+        stock: addQty
+      }]);
 
-  if (stockErr) {
-    alert('Error sa pag-update ng stock: ' + stockErr.message);
-    submitBtn.disabled = false;
-    submitBtn.textContent = 'I-save ang Restock';
-    return;
+    if (insertProdErr) {
+      alert('Error sa pag-save ng bagong item sa inventory: ' + insertProdErr.message);
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'I-save ang Restock';
+      return;
+    }
   }
 
+  // 2. I-record sa restocks para automatic mabawas sa monthly sales ng category
   const { error: restockErr } = await db
     .from('restocks')
     .insert([{
       category: category,
-      product_name: product.name,
+      product_name: targetName,
       quantity: addQty,
       cost_amount: costAmount,
       receipt_url: uploadedReceiptUrl
@@ -383,6 +449,10 @@ document.getElementById('restock-form').addEventListener('submit', async (e) => 
     alert('Na-update ang stock pero may error sa pag-record ng gastos: ' + restockErr.message);
   }
 
+  document.getElementById('restock-product').value = '';
+  document.getElementById('restock-custom-name').value = '';
+  if (document.getElementById('restock-new-price')) document.getElementById('restock-new-price').value = '';
+  document.getElementById('custom-price-group').style.display = 'none';
   document.getElementById('restock-qty').value = '';
   document.getElementById('restock-cost').value = '';
   if (receiptInput) receiptInput.value = '';
