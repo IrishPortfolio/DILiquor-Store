@@ -63,9 +63,9 @@
       </div>
     </section>
 
-    <!-- Forms: Record Sale & Add Product -->
-    <div class="action-grid">
-      <!-- Record a Sale -->
+    <!-- 3 Action Forms: Record Sale, Mag-restock (-Sales), & Add New Product -->
+    <div class="action-grid three-cols">
+      <!-- Form 1: Record a Sale -->
       <section class="card">
         <h3>🛒 Mag-record ng Benta</h3>
         <form id="sale-form">
@@ -89,9 +89,42 @@
         </form>
       </section>
 
-      <!-- Add New Product -->
+      <!-- Form 2: Dedicated Restock Form (Matic Bawas sa Sales) -->
+      <section class="card restock-card">
+        <h3>🔄 Mag-restock (Ibawas sa Sales)</h3>
+        <form id="restock-form">
+          <div class="form-row">
+            <div class="form-group">
+              <label>Category</label>
+              <select id="restock-category" onchange="populateRestockDropdown()" required>
+                <option value="Vape">💨 Vape / Pods</option>
+                <option value="Alak">🍾 Alak (Liquor)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Ano ang Ire-restock?</label>
+              <select id="restock-product" required>
+                <option value="">-- Pumili ng item --</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Ilan ang Idadagdag (Qty)</label>
+              <input type="number" id="restock-qty" min="1" placeholder="Hal. 10" required />
+            </div>
+            <div class="form-group">
+              <label>Gastos sa Restock (₱)</label>
+              <input type="number" id="restock-cost" step="0.01" min="0" placeholder="Hal. 1500.00" required />
+            </div>
+          </div>
+          <button type="submit" class="btn-secondary">I-save ang Restock</button>
+        </form>
+      </section>
+
+      <!-- Form 3: Add New Product -->
       <section class="card">
-        <h3>📦 Magdagdag ng Bagong Paninda</h3>
+        <h3>📦 Bagong Paninda</h3>
         <form id="product-form">
           <div class="form-row">
             <div class="form-group">
@@ -103,7 +136,7 @@
             </div>
             <div class="form-group">
               <label>Pangalan ng Paninda</label>
-              <input type="text" id="prod-name" placeholder="Hal. Alfonso Light / Elite X" required />
+              <input type="text" id="prod-name" placeholder="Hal. Alfonso / Elite X" required />
             </div>
           </div>
           <div class="form-row">
@@ -135,7 +168,7 @@
               <th>Presyo</th>
               <th>Natitirang Stock</th>
               <th>Status</th>
-              <th>Restock / Action</th>
+              <th>Action</th>
             </tr>
           </thead>
           <tbody id="vape-inventory-body"></tbody>
@@ -157,7 +190,7 @@
               <th>Presyo</th>
               <th>Natitirang Stock</th>
               <th>Status</th>
-              <th>Restock / Action</th>
+              <th>Action</th>
             </tr>
           </thead>
           <tbody id="alak-inventory-body"></tbody>
