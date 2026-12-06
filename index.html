@@ -83,7 +83,6 @@
          TAB 1: SALES & POS (DEFAULT VIEW)
          ========================================== -->
     <div id="tab-dashboard" class="tab-panel active">
-      <!-- Net Sales Summary Boxes -->
       <section class="stats-grid">
         <div class="stat-card highlight">
           <span class="stat-label">💨 Vape Net Sales</span>
@@ -107,7 +106,6 @@
         </div>
       </section>
 
-      <!-- Record a Sale Card -->
       <section class="card single-form-card">
         <h3>🛒 Mag-record ng Benta</h3>
         <form id="sale-form">
@@ -148,26 +146,40 @@
               </select>
             </div>
             <div class="form-group">
-              <label>Ano ang Ire-restock?</label>
-              <select id="restock-product" required>
-                <option value="">-- Pumili ng item --</option>
+              <label>Existing Paninda (Optional kung magta-type)</label>
+              <select id="restock-product" onchange="handleRestockSelectChange()">
+                <option value="">-- Pumili sa existing --</option>
               </select>
             </div>
           </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label>O I-type Mano-mano (Bagong Paninda)</label>
+              <input type="text" id="restock-custom-name" placeholder="Hal. Bagong Flavors / Red Horse" oninput="handleCustomNameInput()" />
+            </div>
+            <div class="form-group" id="custom-price-group" style="display: none;">
+              <label>Presyo ng Bagong Item (₱)</label>
+              <input type="number" id="restock-new-price" step="0.01" min="0" placeholder="Hal. 250.00" />
+            </div>
+          </div>
+
           <div class="form-row">
             <div class="form-group">
               <label>Ilan ang Idadagdag (Qty)</label>
               <input type="number" id="restock-qty" min="1" placeholder="Hal. 10" required />
             </div>
             <div class="form-group">
-              <label>Gastos sa Restock (₱)</label>
+              <label>Gastos sa Restock (₱) — Matic Bawas</label>
               <input type="number" id="restock-cost" step="0.01" min="0" placeholder="Hal. 1500.00" required />
             </div>
           </div>
+
           <div class="form-group">
             <label>📸 Photo ng Resibo (Optional)</label>
             <input type="file" id="restock-receipt" accept="image/*" />
           </div>
+
           <button type="submit" id="restock-submit-btn" class="btn-primary">I-save ang Restock</button>
         </form>
       </section>
@@ -202,7 +214,6 @@
          TAB 3: INVENTORY (VAPE, ALAK, + ADD PRODUCT)
          ========================================== -->
     <div id="tab-inventory" class="tab-panel" style="display: none;">
-      <!-- Add New Product Form (Collapsible to keep screen clean) -->
       <section class="card table-card">
         <div class="table-header" style="margin-bottom: 0;">
           <div>
@@ -243,7 +254,6 @@
         </div>
       </section>
 
-      <!-- Vape Inventory -->
       <section class="card table-card">
         <div class="table-header">
           <h3>💨 Vape & Pods Inventory</h3>
@@ -265,7 +275,6 @@
         </div>
       </section>
 
-      <!-- Alak Inventory -->
       <section class="card table-card">
         <div class="table-header">
           <h3>🍾 Alak (Liquor) Inventory</h3>
