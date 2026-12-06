@@ -10,7 +10,8 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let allProducts = [];
 let realtimeStarted = false;
 let autoRefreshTimer = null;
-let isSalesExpanded = false; // Nakatago muna by default
+let isSalesExpanded = false;
+let isRestockExpanded = false;
 
 // ==========================================
 // 2. PIN SECURITY CHECK
@@ -40,6 +41,7 @@ async function initApp() {
   setMonthLabel();
   setDefaultSaleDate();
   applySalesToggleUI();
+  applyRestockToggleUI();
   await syncAllData();
   setupLiveSync();
   startAutoRefresh();
@@ -64,10 +66,29 @@ function applySalesToggleUI() {
   }
 }
 
+function toggleRestockHistory() {
+  isRestockExpanded = !isRestockExpanded;
+  applyRestockToggleUI();
+}
+
+function applyRestockToggleUI() {
+  const bodyEl = document.getElementById('restock-collapsible');
+  const btnEl = document.getElementById('toggle-restock-btn');
+  if (!bodyEl || !btnEl) return;
+
+  if (isRestockExpanded) {
+    bodyEl.style.display = 'block';
+    btnEl.textContent = '🙈 Hide Restock Logs';
+  } else {
+    bodyEl.style.display = 'none';
+    btnEl.textContent = '👁️ View Restock Logs';
+  }
+}
+
 async function syncAllData() {
   await Promise.all([
     loadProducts(),
-    loadMonthlySales()
+    loadMonthlyFinancials()
   ]);
   updateSyncLabel();
 }
@@ -107,7 +128,15 @@ function setupLiveSync() {
       'postgres_changes',
       { event: '*', schema: 'public', table: 'sales' },
       async () => {
-        await loadMonthlySales();
+        await loadMonthlyFinancials();
+        updateSyncLabel();
+      }
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'restocks' },
+      async () => {
+        await loadMonthlyFinancials();
         updateSyncLabel();
       }
     )
@@ -185,7 +214,7 @@ function buildInventoryRows(items, tbody) {
         <td><strong>${item.stock}</strong> pcs</td>
         <td>${statusBadge}</td>
         <td>
-          <button class="btn-mini" onclick="restockItem(${item.id}, ${item.stock})">+ Restock</button>
+          <button class="btn-mini" onclick="restockItem(${item.id})">+ Restock</button>
           <button class="btn-delete" onclick="deleteItem(${item.id}, '${item.name.replace(/'/g, "\\'")}')">Delete</button>
         </td>
       </tr>
@@ -237,7 +266,7 @@ function updateStats(products) {
 }
 
 // ==========================================
-// 4. ADD NEW PRODUCT, RESTOCK & DELETE
+// 4. ADD NEW PRODUCT, RESTOCK (-SALES) & DELETE
 // ==========================================
 document.getElementById('product-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -256,14 +285,49 @@ document.getElementById('product-form').addEventListener('submit', async (e) => 
   }
 });
 
-async function restockItem(id, currentStock) {
-  const addQty = prompt('Ilang piraso ang idadagdag sa stock?');
-  if (!addQty || isNaN(addQty) || parseInt(addQty) <= 0) return;
+async function restockItem(id) {
+  const product = allProducts.find(p => p.id === id);
+  if (!product) return;
 
-  const newStock = currentStock + parseInt(addQty);
-  const { error } = await db.from('products').update({ stock: newStock }).eq('id', id);
+  const addQtyStr = prompt(`Restock: ${product.name}\nIlang piraso ang idadagdag sa stock?`);
+  if (!addQtyStr || isNaN(addQtyStr) || parseInt(addQtyStr) <= 0) return;
+  const addQty = parseInt(addQtyStr);
 
-  if (!error) await syncAllData();
+  const costStr = prompt(
+    `Magkano ang kabuuang gastos sa pag-restock ng ${addQty} pcs na ${product.name} (₱)?\n(Automatic itong ibabawas sa ${product.category || 'Vape'} Sales. Ilagay ang 0 kung walang ibabawas.)`,
+    '0'
+  );
+  if (costStr === null) return;
+  const costAmount = parseFloat(costStr) || 0;
+
+  if (costAmount < 0) {
+    alert('Hindi pwedeng negative ang gastos.');
+    return;
+  }
+
+  const newStock = product.stock + addQty;
+  const category = product.category || 'Vape';
+
+  const { error: stockErr } = await db.from('products').update({ stock: newStock }).eq('id', id);
+  if (stockErr) {
+    alert('Error sa pag-update ng stock: ' + stockErr.message);
+    return;
+  }
+
+  if (costAmount > 0) {
+    const { error: restockErr } = await db.from('restocks').insert([{
+      category: category,
+      product_name: product.name,
+      quantity: addQty,
+      cost_amount: costAmount
+    }]);
+
+    if (restockErr) {
+      alert('Na-update ang stock pero may error sa pagbawas ng gastos: ' + restockErr.message);
+    }
+  }
+
+  await syncAllData();
 }
 
 async function deleteItem(id, name) {
@@ -280,7 +344,7 @@ async function deleteItem(id, name) {
 }
 
 // ==========================================
-// 5. RECORD A SALE & SEPARATE MONTHLY SALES
+// 5. RECORD A SALE & NET MONTHLY SALES
 // ==========================================
 document.getElementById('sale-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -331,24 +395,31 @@ document.getElementById('sale-form').addEventListener('submit', async (e) => {
   await syncAllData();
 });
 
-async function loadMonthlySales() {
+async function loadMonthlyFinancials() {
   const now = new Date();
   const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
 
-  const { data, error } = await db
-    .from('sales')
-    .select('*')
-    .gte('created_at', firstDayOfMonth)
-    .order('created_at', { ascending: false });
+  const [salesRes, restockRes] = await Promise.all([
+    db.from('sales')
+      .select('*')
+      .gte('created_at', firstDayOfMonth)
+      .order('created_at', { ascending: false }),
+    db.from('restocks')
+      .select('*')
+      .gte('created_at', firstDayOfMonth)
+      .order('created_at', { ascending: false })
+  ]);
 
-  if (error) {
-    console.error('Error loading sales:', error);
+  if (salesRes.error) {
+    console.error('Error loading sales:', salesRes.error);
     return;
   }
 
-  const salesList = data || [];
-  let vapeTotal = 0;
-  let alakTotal = 0;
+  const salesList = salesRes.data || [];
+  const restockList = restockRes.data || [];
+
+  let vapeGross = 0;
+  let alakGross = 0;
   const salesBody = document.getElementById('sales-body');
   salesBody.innerHTML = '';
 
@@ -357,9 +428,9 @@ async function loadMonthlySales() {
     const cat = sale.category || 'Vape';
 
     if (cat === 'Alak') {
-      alakTotal += amount;
+      alakGross += amount;
     } else {
-      vapeTotal += amount;
+      vapeGross += amount;
     }
 
     const catBadge = cat === 'Alak'
@@ -381,15 +452,64 @@ async function loadMonthlySales() {
     `;
   });
 
+  let vapeRestockCost = 0;
+  let alakRestockCost = 0;
+  const restockBody = document.getElementById('restock-body');
+  if (restockBody) restockBody.innerHTML = '';
+
+  restockList.forEach(item => {
+    const cost = Number(item.cost_amount);
+    const cat = item.category || 'Vape';
+
+    if (cat === 'Alak') {
+      alakRestockCost += cost;
+    } else {
+      vapeRestockCost += cost;
+    }
+
+    if (restockBody) {
+      const catBadge = cat === 'Alak'
+        ? `<span class="badge cat-alak">🍾 Alak</span>`
+        : `<span class="badge cat-vape">💨 Vape</span>`;
+
+      const dateStr = new Date(item.created_at).toLocaleDateString('en-PH', {
+        month: 'short', day: 'numeric', year: 'numeric'
+      });
+
+      restockBody.innerHTML += `
+        <tr>
+          <td>${dateStr}</td>
+          <td>${catBadge}</td>
+          <td><strong>${item.product_name}</strong></td>
+          <td>+${item.quantity} pcs</td>
+          <td style="color:#f87171;"><strong>-₱${cost.toFixed(2)}</strong></td>
+        </tr>
+      `;
+    }
+  });
+
   const summaryEl = document.getElementById('sales-summary-text');
   if (summaryEl) {
     summaryEl.textContent = `${salesList.length} recorded sale${salesList.length === 1 ? '' : 's'} • I-click ang button para makita ang listahan`;
   }
 
-  const overallTotal = vapeTotal + alakTotal;
-  document.getElementById('vape-sales').textContent = `₱${vapeTotal.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
-  document.getElementById('alak-sales').textContent = `₱${alakTotal.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
-  document.getElementById('monthly-sales').textContent = `₱${overallTotal.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+  const restockSummaryEl = document.getElementById('restock-summary-text');
+  if (restockSummaryEl) {
+    restockSummaryEl.textContent = `${restockList.length} restock expense${restockList.length === 1 ? '' : 's'} • I-click ang button para makita ang listahan`;
+  }
+
+  const vapeNet = vapeGross - vapeRestockCost;
+  const alakNet = alakGross - alakRestockCost;
+  const totalNet = vapeNet + alakNet;
+  const totalRestock = vapeRestockCost + alakRestockCost;
+
+  document.getElementById('vape-sales').textContent = `₱${vapeNet.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+  document.getElementById('alak-sales').textContent = `₱${alakNet.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+  document.getElementById('monthly-sales').textContent = `₱${totalNet.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+
+  document.getElementById('vape-restock-sub').textContent = `Restock: -₱${vapeRestockCost.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+  document.getElementById('alak-restock-sub').textContent = `Restock: -₱${alakRestockCost.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
+  document.getElementById('total-restock-sub').textContent = `Total Restock: -₱${totalRestock.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
 }
 
 function filterInventory() {
