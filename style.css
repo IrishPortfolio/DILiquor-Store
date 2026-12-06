@@ -672,3 +672,89 @@ tbody tr:last-child td {
     border-radius: 12px;
   }
 }
+
+/* ==========================================
+   RECEIPT UPLOAD & PREVIEW MODAL STYLING
+   ========================================== */
+input[type="file"] {
+  padding: 8px 10px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button {
+  background: rgba(212, 175, 55, 0.16);
+  color: var(--gold-light);
+  border: 1px solid var(--border-gold);
+  border-radius: 7px;
+  padding: 6px 10px;
+  margin-right: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-receipt {
+  width: auto;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  background: rgba(212, 175, 55, 0.15);
+  color: var(--gold-light);
+  border: 1px solid var(--border-gold);
+  cursor: pointer;
+}
+
+.btn-receipt:hover {
+  background: rgba(212, 175, 55, 0.28);
+}
+
+.receipt-modal-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-gold);
+  border-radius: 18px;
+  padding: 20px;
+  width: 100%;
+  max-width: 440px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+}
+
+.receipt-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.receipt-modal-header h3 {
+  font-size: 1rem;
+  color: var(--gold-light);
+  margin: 0;
+}
+
+.btn-close-modal {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.receipt-img-wrap {
+  max-height: 62vh;
+  overflow-y: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: #09090b;
+  text-align: center;
+}
+
+.receipt-img-wrap img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
