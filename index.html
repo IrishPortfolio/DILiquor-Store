@@ -23,6 +23,22 @@
     </div>
   </div>
 
+  <!-- Receipt Image Preview Modal -->
+  <div id="receipt-modal" class="lock-overlay" style="display: none;" onclick="closeReceiptModal()">
+    <div class="receipt-modal-card" onclick="event.stopPropagation()">
+      <div class="receipt-modal-header">
+        <h3 id="receipt-modal-title">🧾 Resibo ng Restock</h3>
+        <button type="button" class="btn-close-modal" onclick="closeReceiptModal()">✕</button>
+      </div>
+      <div class="receipt-img-wrap">
+        <img id="receipt-modal-img" src="" alt="Resibo" />
+      </div>
+      <a id="receipt-download-link" href="#" target="_blank" class="btn-secondary" style="display:block; text-align:center; text-decoration:none; margin-top:12px;">
+        🔍 Buksan ang Full Image
+      </a>
+    </div>
+  </div>
+
   <!-- Main App Container -->
   <div class="container" id="main-app" style="display: none;">
     <header class="topbar">
@@ -67,7 +83,7 @@
       </div>
     </section>
 
-    <!-- 3 Action Forms: Record Sale, Mag-restock (-Sales), & Add New Product -->
+    <!-- 3 Action Forms: Record Sale, Mag-restock (-Sales + Resibo), & Add New Product -->
     <div class="action-grid three-cols">
       <!-- Form 1: Record a Sale -->
       <section class="card">
@@ -93,7 +109,7 @@
         </form>
       </section>
 
-      <!-- Form 2: Dedicated Restock Form (Matic Bawas sa Sales) -->
+      <!-- Form 2: Dedicated Restock Form + Receipt Upload -->
       <section class="card restock-card">
         <h3>🔄 Mag-restock (Ibawas sa Sales)</h3>
         <form id="restock-form">
@@ -122,7 +138,11 @@
               <input type="number" id="restock-cost" step="0.01" min="0" placeholder="Hal. 1500.00" required />
             </div>
           </div>
-          <button type="submit" class="btn-secondary">I-save ang Restock</button>
+          <div class="form-group">
+            <label>📸 Photo ng Resibo (Optional)</label>
+            <input type="file" id="restock-receipt" accept="image/*" />
+          </div>
+          <button type="submit" id="restock-submit-btn" class="btn-secondary">I-save ang Restock</button>
         </form>
       </section>
 
@@ -232,7 +252,7 @@
       </div>
     </section>
 
-    <!-- Restock / Gastos History (Collapsible) -->
+    <!-- Restock / Gastos History (Collapsible + Receipt Viewer) -->
     <section class="card table-card">
       <div class="table-header">
         <div>
@@ -254,6 +274,7 @@
                 <th>Paninda</th>
                 <th>Added Qty</th>
                 <th>Gastos (Ibawas)</th>
+                <th>Resibo</th>
               </tr>
             </thead>
             <tbody id="restock-body"></tbody>
