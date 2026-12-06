@@ -681,3 +681,209 @@ async function loadMonthlyFinancials() {
 function filterInventory() {
   renderSeparateInventories(allProducts);
 }
+
+// ==========================================
+// 9. END-OF-MONTH DOCUMENT REPORT GENERATOR (.DOC)
+// ==========================================
+async function downloadMonthlyDocReport() {
+  const now = new Date();
+  const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  const monthTitle = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const generatedDate = now.toLocaleDateString('en-PH', {
+    month: 'long', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit'
+  });
+
+  const [prodRes, salesRes, restockRes] = await Promise.all([
+    db.from('products').select('*').order('category', { ascending: true }).order('name', { ascending: true }),
+    db.from('sales').select('*').gte('created_at', firstDayOfMonth).order('created_at', { ascending: false }),
+    db.from('restocks').select('*').gte('created_at', firstDayOfMonth).order('created_at', { ascending: false })
+  ]);
+
+  const products = prodRes.data || [];
+  const salesList = salesRes.data || [];
+  const restockList = restockRes.data || [];
+
+  let vapeGross = 0;
+  let alakGross = 0;
+  salesList.forEach(s => {
+    const amt = Number(s.total_amount) || 0;
+    if (s.category === 'Alak') alakGross += amt;
+    else vapeGross += amt;
+  });
+
+  let vapeRestock = 0;
+  let alakRestock = 0;
+  restockList.forEach(r => {
+    const cost = Number(r.cost_amount) || 0;
+    if (r.category === 'Alak') alakRestock += cost;
+    else vapeRestock += cost;
+  });
+
+  const vapeNet = vapeGross - vapeRestock;
+  const alakNet = alakGross - alakRestock;
+  const totalGross = vapeGross + alakGross;
+  const totalRestock = vapeRestock + alakRestock;
+  const totalNet = vapeNet + alakNet;
+
+  const fmtPeso = (num) => `₱${Number(num).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  const inventoryRows = products.length
+    ? products.map(p => {
+        const status = p.stock === 0 ? 'Out of Stock' : (p.stock <= 5 ? 'Low Stock' : 'In Stock');
+        return `
+          <tr>
+            <td>${p.category || 'Vape'}</td>
+            <td>${p.name}</td>
+            <td style="text-align:right;">${fmtPeso(p.price)}</td>
+            <td style="text-align:center;">${p.stock} pcs</td>
+            <td style="text-align:center;">${status}</td>
+          </tr>
+        `;
+      }).join('')
+    : `<tr><td colspan="5" style="text-align:center;">Walang inventory items.</td></tr>`;
+
+  const salesRows = salesList.length
+    ? salesList.map(s => {
+        const d = new Date(s.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+        return `
+          <tr>
+            <td>${d}</td>
+            <td>${s.category || 'Vape'}</td>
+            <td>${s.product_name}</td>
+            <td style="text-align:center;">${s.quantity}</td>
+            <td style="text-align:right;">${fmtPeso(s.total_amount)}</td>
+          </tr>
+        `;
+      }).join('')
+    : `<tr><td colspan="5" style="text-align:center;">Walang sales ngayong buwan.</td></tr>`;
+
+  const restockRows = restockList.length
+    ? restockList.map(r => {
+        const d = new Date(r.created_at).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
+        return `
+          <tr>
+            <td>${d}</td>
+            <td>${r.category || 'Vape'}</td>
+            <td>${r.product_name}</td>
+            <td style="text-align:center;">+${r.quantity} pcs</td>
+            <td style="text-align:right;">-${fmtPeso(r.cost_amount)}</td>
+            <td style="text-align:center;">${r.receipt_url ? 'May Resibo' : 'Wala'}</td>
+          </tr>
+        `;
+      }).join('')
+    : `<tr><td colspan="6" style="text-align:center;">Walang restock logs ngayong buwan.</td></tr>`;
+
+  const docHtml = `
+    <html xmlns:o="urn:schemas-microsoft-com:office:office"
+          xmlns:w="urn:schemas-microsoft-com:office:word"
+          xmlns="http://www.w3.org/TR/REC-html40">
+    <head>
+      <meta charset="utf-8" />
+      <title>Monthly Inventory & Sales Report - ${monthTitle}</title>
+      <style>
+        body { font-family: Arial, sans-serif; color: #18181b; padding: 24px; }
+        h1 { margin: 0 0 4px; font-size: 22px; color: #111827; }
+        .meta { color: #52525b; font-size: 12px; margin-bottom: 18px; }
+        h2 { font-size: 15px; margin-top: 22px; margin-bottom: 8px; border-bottom: 2px solid #d4af37; padding-bottom: 4px; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; }
+        th, td { border: 1px solid #d4d4d8; padding: 7px 9px; }
+        th { background-color: #f4f4f5; text-align: left; font-weight: bold; }
+        .summary-box td { background-color: #fafafa; }
+      </style>
+    </head>
+    <body>
+      <h1>🏪 Tindahan Tracker — Monthly Inventory & Sales Report</h1>
+      <div class="meta">
+        <strong>Period:</strong> ${monthTitle} &nbsp;|&nbsp;
+        <strong>Generated:</strong> ${generatedDate}
+      </div>
+
+      <h2>1. Monthly Financial Summary (${monthTitle})</h2>
+      <table class="summary-box">
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th style="text-align:right;">Gross Sales</th>
+            <th style="text-align:right;">Restock Gastos</th>
+            <th style="text-align:right;">Net Sales</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Vape / Pods</strong></td>
+            <td style="text-align:right;">${fmtPeso(vapeGross)}</td>
+            <td style="text-align:right;">-${fmtPeso(vapeRestock)}</td>
+            <td style="text-align:right;"><strong>${fmtPeso(vapeNet)}</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Alak (Liquor)</strong></td>
+            <td style="text-align:right;">${fmtPeso(alakGross)}</td>
+            <td style="text-align:right;">-${fmtPeso(alakRestock)}</td>
+            <td style="text-align:right;"><strong>${fmtPeso(alakNet)}</strong></td>
+          </tr>
+          <tr>
+            <td><strong>TOTAL</strong></td>
+            <td style="text-align:right;"><strong>${fmtPeso(totalGross)}</strong></td>
+            <td style="text-align:right;"><strong>-${fmtPeso(totalRestock)}</strong></td>
+            <td style="text-align:right;"><strong>${fmtPeso(totalNet)}</strong></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>2. Current Inventory Snapshot (${products.length} Items)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>Paninda</th>
+            <th style="text-align:right;">Presyo</th>
+            <th style="text-align:center;">Stock</th>
+            <th style="text-align:center;">Status</th>
+          </tr>
+        </thead>
+        <tbody>${inventoryRows}</tbody>
+      </table>
+
+      <h2>3. Whole Month Sales Records (${salesList.length} Transactions)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Petsa</th>
+            <th>Category</th>
+            <th>Paninda</th>
+            <th style="text-align:center;">Qty</th>
+            <th style="text-align:right;">Total</th>
+          </tr>
+        </thead>
+        <tbody>${salesRows}</tbody>
+      </table>
+
+      <h2>4. Whole Month Restock & Gastos Records (${restockList.length} Logs)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Petsa</th>
+            <th>Category</th>
+            <th>Paninda</th>
+            <th style="text-align:center;">Added Qty</th>
+            <th style="text-align:right;">Gastos</th>
+            <th style="text-align:center;">Resibo</th>
+          </tr>
+        </thead>
+        <tbody>${restockRows}</tbody>
+      </table>
+    </body>
+    </html>
+  `;
+
+  const blob = new Blob(['\ufeff', docHtml], { type: 'application/msword;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const safeMonth = monthTitle.replace(/\s+/g, '_');
+  a.href = url;
+  a.download = `Tindahan_Report_${safeMonth}.doc`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
