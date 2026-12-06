@@ -35,7 +35,30 @@ if (sessionStorage.getItem('tindahan_unlocked') === 'true') {
 }
 
 // ==========================================
-// 3. LOAD DATA & LIVE SYNC MULA SA SUPABASE
+// 3. RECEIPT MODAL PREVIEW
+// ==========================================
+function openReceiptModal(url, titleText) {
+  const modal = document.getElementById('receipt-modal');
+  const img = document.getElementById('receipt-modal-img');
+  const title = document.getElementById('receipt-modal-title');
+  const link = document.getElementById('receipt-download-link');
+
+  if (!modal || !img) return;
+  title.textContent = titleText || '🧾 Resibo ng Restock';
+  img.src = url;
+  link.href = url;
+  modal.style.display = 'flex';
+}
+
+function closeReceiptModal() {
+  const modal = document.getElementById('receipt-modal');
+  const img = document.getElementById('receipt-modal-img');
+  if (modal) modal.style.display = 'none';
+  if (img) img.src = '';
+}
+
+// ==========================================
+// 4. LOAD DATA & LIVE SYNC MULA SA SUPABASE
 // ==========================================
 async function initApp() {
   setMonthLabel();
@@ -283,19 +306,49 @@ function updateStats(products) {
 }
 
 // ==========================================
-// 4. DEDICATED RESTOCK FORM (-SALES BY CATEGORY)
+// 5. DEDICATED RESTOCK FORM + RECEIPT UPLOAD
 // ==========================================
 document.getElementById('restock-form').addEventListener('submit', async (e) => {
   e.preventDefault();
+  const submitBtn = document.getElementById('restock-submit-btn');
   const category = document.getElementById('restock-category').value;
   const productId = parseInt(document.getElementById('restock-product').value);
   const addQty = parseInt(document.getElementById('restock-qty').value);
   const costAmount = parseFloat(document.getElementById('restock-cost').value) || 0;
+  const receiptInput = document.getElementById('restock-receipt');
+  const receiptFile = receiptInput?.files?.[0] || null;
 
   const product = allProducts.find(p => p.id === productId);
   if (!product) {
     alert('Pumili muna ng panindang ire-restock.');
     return;
+  }
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Uploading & Saving...';
+
+  let uploadedReceiptUrl = null;
+
+  if (receiptFile) {
+    const fileExt = receiptFile.name.split('.').pop();
+    const fileName = `receipt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
+
+    const { error: uploadErr } = await db.storage
+      .from('receipts')
+      .upload(fileName, receiptFile, { cacheControl: '3600', upsert: false });
+
+    if (uploadErr) {
+      alert('Error sa pag-upload ng resibo: ' + uploadErr.message);
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'I-save ang Restock';
+      return;
+    }
+
+    const { data: publicUrlData } = db.storage
+      .from('receipts')
+      .getPublicUrl(fileName);
+
+    uploadedReceiptUrl = publicUrlData?.publicUrl || null;
   }
 
   const newStock = product.stock + addQty;
@@ -307,6 +360,8 @@ document.getElementById('restock-form').addEventListener('submit', async (e) => 
 
   if (stockErr) {
     alert('Error sa pag-update ng stock: ' + stockErr.message);
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'I-save ang Restock';
     return;
   }
 
@@ -316,7 +371,8 @@ document.getElementById('restock-form').addEventListener('submit', async (e) => 
       category: category,
       product_name: product.name,
       quantity: addQty,
-      cost_amount: costAmount
+      cost_amount: costAmount,
+      receipt_url: uploadedReceiptUrl
     }]);
 
   if (restockErr) {
@@ -325,11 +381,15 @@ document.getElementById('restock-form').addEventListener('submit', async (e) => 
 
   document.getElementById('restock-qty').value = '';
   document.getElementById('restock-cost').value = '';
+  if (receiptInput) receiptInput.value = '';
+  submitBtn.disabled = false;
+  submitBtn.textContent = 'I-save ang Restock';
+
   await syncAllData();
 });
 
 // ==========================================
-// 5. ADD NEW PRODUCT & DELETE
+// 6. ADD NEW PRODUCT & DELETE
 // ==========================================
 document.getElementById('product-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -362,7 +422,7 @@ async function deleteItem(id, name) {
 }
 
 // ==========================================
-// 6. RECORD A SALE & NET MONTHLY SALES
+// 7. RECORD A SALE & NET MONTHLY SALES
 // ==========================================
 document.getElementById('sale-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -494,6 +554,10 @@ async function loadMonthlyFinancials() {
         month: 'short', day: 'numeric', year: 'numeric'
       });
 
+      const receiptCell = item.receipt_url
+        ? `<button type="button" class="btn-receipt" onclick="openReceiptModal('${item.receipt_url}', '🧾 ${item.product_name.replace(/'/g, "\\'")} (${dateStr})')">🧾 View Receipt</button>`
+        : `<span style="color:#71717a; font-size:0.78rem;">Walang photo</span>`;
+
       restockBody.innerHTML += `
         <tr>
           <td>${dateStr}</td>
@@ -501,6 +565,7 @@ async function loadMonthlyFinancials() {
           <td><strong>${item.product_name}</strong></td>
           <td>+${item.quantity} pcs</td>
           <td style="color:#f87171;"><strong>-₱${cost.toFixed(2)}</strong></td>
+          <td>${receiptCell}</td>
         </tr>
       `;
     }
