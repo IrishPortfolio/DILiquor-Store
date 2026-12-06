@@ -46,47 +46,69 @@
         <img src="logo.jpg" alt="Shop Logo" class="shop-logo" />
         <div>
           <h1>Tindahan Tracker</h1>
-          <p class="subtitle">Real-time Vape & Alak Inventory + Net Monthly Sales</p>
+          <p class="subtitle">Vape & Alak POS • Live Monitoring</p>
         </div>
       </div>
       <div class="header-actions">
         <div class="sync-status" title="Live database sync active">
           <span class="live-dot"></span>
-          <span id="last-synced-label">Live • Syncing...</span>
+          <span id="last-synced-label">Live</span>
         </div>
-        <button type="button" class="btn-sync" onclick="manualSync()">🔄 Sync Now</button>
+        <button type="button" class="btn-sync" onclick="manualSync()">🔄 Sync</button>
         <div class="month-badge" id="current-month-label">December 2026</div>
       </div>
     </header>
 
-    <!-- Hiwalay na Net Sales Boxes (Bawas na ang Restock Gastos) -->
-    <section class="stats-grid">
-      <div class="stat-card highlight">
-        <span class="stat-label">💨 Vape Net Sales</span>
-        <h2 class="stat-value" id="vape-sales">₱0.00</h2>
-        <span class="stat-sub" id="vape-restock-sub">Restock: -₱0.00</span>
-      </div>
-      <div class="stat-card liquor-highlight">
-        <span class="stat-label">🍾 Alak Net Sales</span>
-        <h2 class="stat-value" id="alak-sales">₱0.00</h2>
-        <span class="stat-sub dark-sub" id="alak-restock-sub">Restock: -₱0.00</span>
-      </div>
-      <div class="stat-card">
-        <span class="stat-label">💰 Total Net Sales</span>
-        <h2 class="stat-value" id="monthly-sales">₱0.00</h2>
-        <span class="stat-sub" id="total-restock-sub">Total Restock: -₱0.00</span>
-      </div>
-      <div class="stat-card warning">
-        <span class="stat-label">⚠️ Low Stock (≤ 5 pcs)</span>
-        <h2 class="stat-value" id="low-stock-count">0</h2>
-        <span class="stat-sub">Items na paubos na</span>
-      </div>
-    </section>
+    <!-- Navigation Tabs (Top on Desktop, Fixed Bottom Bar on Phone) -->
+    <nav class="app-nav" aria-label="Dashboard Navigation">
+      <button type="button" class="nav-tab active" data-tab="dashboard" onclick="switchTab('dashboard')">
+        <span class="nav-icon">📊</span>
+        <span class="nav-text">Sales & POS</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="restock" onclick="switchTab('restock')">
+        <span class="nav-icon">🔄</span>
+        <span class="nav-text">Restock</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="inventory" onclick="switchTab('inventory')">
+        <span class="nav-icon">📦</span>
+        <span class="nav-text">Inventory</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="logs" onclick="switchTab('logs')">
+        <span class="nav-icon">🧾</span>
+        <span class="nav-text">Sales Logs</span>
+      </button>
+    </nav>
 
-    <!-- 3 Action Forms: Record Sale, Mag-restock (-Sales + Resibo), & Add New Product -->
-    <div class="action-grid three-cols">
-      <!-- Form 1: Record a Sale -->
-      <section class="card">
+    <!-- ==========================================
+         TAB 1: SALES & POS (DEFAULT VIEW)
+         ========================================== -->
+    <div id="tab-dashboard" class="tab-panel active">
+      <!-- Net Sales Summary Boxes -->
+      <section class="stats-grid">
+        <div class="stat-card highlight">
+          <span class="stat-label">💨 Vape Net Sales</span>
+          <h2 class="stat-value" id="vape-sales">₱0.00</h2>
+          <span class="stat-sub" id="vape-restock-sub">Restock: -₱0.00</span>
+        </div>
+        <div class="stat-card liquor-highlight">
+          <span class="stat-label">🍾 Alak Net Sales</span>
+          <h2 class="stat-value" id="alak-sales">₱0.00</h2>
+          <span class="stat-sub dark-sub" id="alak-restock-sub">Restock: -₱0.00</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">💰 Total Net Sales</span>
+          <h2 class="stat-value" id="monthly-sales">₱0.00</h2>
+          <span class="stat-sub" id="total-restock-sub">Total Restock: -₱0.00</span>
+        </div>
+        <div class="stat-card warning" style="cursor:pointer;" onclick="switchTab('inventory')">
+          <span class="stat-label">⚠️ Low Stock (≤ 5)</span>
+          <h2 class="stat-value" id="low-stock-count">0</h2>
+          <span class="stat-sub">Tap para makita →</span>
+        </div>
+      </section>
+
+      <!-- Record a Sale Card -->
+      <section class="card single-form-card">
         <h3>🛒 Mag-record ng Benta</h3>
         <form id="sale-form">
           <div class="form-group">
@@ -108,9 +130,13 @@
           <button type="submit" class="btn-primary">I-save ang Benta</button>
         </form>
       </section>
+    </div>
 
-      <!-- Form 2: Dedicated Restock Form + Receipt Upload -->
-      <section class="card restock-card">
+    <!-- ==========================================
+         TAB 2: RESTOCK & RECEIPTS
+         ========================================== -->
+    <div id="tab-restock" class="tab-panel" style="display: none;">
+      <section class="card restock-card single-form-card">
         <h3>🔄 Mag-restock (Ibawas sa Sales)</h3>
         <form id="restock-form">
           <div class="form-row">
@@ -142,99 +168,137 @@
             <label>📸 Photo ng Resibo (Optional)</label>
             <input type="file" id="restock-receipt" accept="image/*" />
           </div>
-          <button type="submit" id="restock-submit-btn" class="btn-secondary">I-save ang Restock</button>
+          <button type="submit" id="restock-submit-btn" class="btn-primary">I-save ang Restock</button>
         </form>
       </section>
 
-      <!-- Form 3: Add New Product -->
-      <section class="card">
-        <h3>📦 Bagong Paninda</h3>
-        <form id="product-form">
-          <div class="form-row">
-            <div class="form-group">
-              <label>Category</label>
-              <select id="prod-category" required>
-                <option value="Vape">💨 Vape / Pods</option>
-                <option value="Alak">🍾 Alak (Liquor)</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>Pangalan ng Paninda</label>
-              <input type="text" id="prod-name" placeholder="Hal. Alfonso / Elite X" required />
-            </div>
+      <!-- Restock / Gastos History -->
+      <section class="card table-card">
+        <div class="table-header">
+          <div>
+            <h3>📉 Restock & Gastos History</h3>
+            <p class="table-subtext" id="restock-summary-text">0 restock logs ngayong buwan</p>
           </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Presyo (₱)</label>
-              <input type="number" id="prod-price" step="0.01" min="1" placeholder="300.00" required />
-            </div>
-            <div class="form-group">
-              <label>Initial Stock</label>
-              <input type="number" id="prod-stock" min="0" placeholder="20" required />
-            </div>
-          </div>
-          <button type="submit" class="btn-secondary">Idagdag sa Inventory</button>
-        </form>
+        </div>
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Petsa</th>
+                <th>Category</th>
+                <th>Paninda</th>
+                <th>Qty</th>
+                <th>Gastos</th>
+                <th>Resibo</th>
+              </tr>
+            </thead>
+            <tbody id="restock-body"></tbody>
+          </table>
+        </div>
       </section>
     </div>
 
-    <!-- Box 1: Vape Inventory -->
-    <section class="card table-card">
-      <div class="table-header">
-        <h3>💨 Vape & Pods Inventory</h3>
-        <input type="text" id="search-vape" placeholder="Maghanap ng vape..." onkeyup="filterInventory()" />
-      </div>
-      <div class="table-responsive">
-        <table>
-          <thead>
-            <tr>
-              <th>Paninda</th>
-              <th>Presyo</th>
-              <th>Natitirang Stock</th>
-              <th>Status</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="vape-inventory-body"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Box 2: Alak Inventory -->
-    <section class="card table-card">
-      <div class="table-header">
-        <h3>🍾 Alak (Liquor) Inventory</h3>
-        <input type="text" id="search-alak" placeholder="Maghanap ng alak..." onkeyup="filterInventory()" />
-      </div>
-      <div class="table-responsive">
-        <table>
-          <thead>
-            <tr>
-              <th>Paninda</th>
-              <th>Presyo</th>
-              <th>Natitirang Stock</th>
-              <th>Status</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="alak-inventory-body"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Recent Sales History (Collapsible) -->
-    <section class="card table-card">
-      <div class="table-header">
-        <div>
-          <h3>🧾 Recent Sales (Ngayong Buwan)</h3>
-          <p class="table-subtext" id="sales-summary-text">Nakatago muna • 0 sales</p>
+    <!-- ==========================================
+         TAB 3: INVENTORY (VAPE, ALAK, + ADD PRODUCT)
+         ========================================== -->
+    <div id="tab-inventory" class="tab-panel" style="display: none;">
+      <!-- Add New Product Form (Collapsible to keep screen clean) -->
+      <section class="card table-card">
+        <div class="table-header" style="margin-bottom: 0;">
+          <div>
+            <h3>📦 Bagong Paninda</h3>
+            <p class="table-subtext">Magdagdag ng bagong item sa Vape o Alak</p>
+          </div>
+          <button type="button" class="btn-toggle" id="toggle-addprod-btn" onclick="toggleAddProductForm()">
+            ➕ Magdagdag
+          </button>
         </div>
-        <button type="button" class="btn-toggle" id="toggle-sales-btn" onclick="toggleSalesHistory()">
-          👁️ View All Sales
-        </button>
-      </div>
+        <div id="addprod-collapsible" style="display: none; margin-top: 16px;">
+          <form id="product-form">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Category</label>
+                <select id="prod-category" required>
+                  <option value="Vape">💨 Vape / Pods</option>
+                  <option value="Alak">🍾 Alak (Liquor)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Pangalan ng Paninda</label>
+                <input type="text" id="prod-name" placeholder="Hal. Alfonso / Elite X" required />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Presyo (₱)</label>
+                <input type="number" id="prod-price" step="0.01" min="1" placeholder="300.00" required />
+              </div>
+              <div class="form-group">
+                <label>Initial Stock</label>
+                <input type="number" id="prod-stock" min="0" placeholder="20" required />
+              </div>
+            </div>
+            <button type="submit" class="btn-secondary">Idagdag sa Inventory</button>
+          </form>
+        </div>
+      </section>
 
-      <div id="sales-collapsible" class="collapsible-body" style="display: none;">
+      <!-- Vape Inventory -->
+      <section class="card table-card">
+        <div class="table-header">
+          <h3>💨 Vape & Pods Inventory</h3>
+          <input type="text" id="search-vape" placeholder="Maghanap ng vape..." onkeyup="filterInventory()" />
+        </div>
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Paninda</th>
+                <th>Presyo</th>
+                <th>Stock</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="vape-inventory-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Alak Inventory -->
+      <section class="card table-card">
+        <div class="table-header">
+          <h3>🍾 Alak (Liquor) Inventory</h3>
+          <input type="text" id="search-alak" placeholder="Maghanap ng alak..." onkeyup="filterInventory()" />
+        </div>
+        <div class="table-responsive">
+          <table>
+            <thead>
+              <tr>
+                <th>Paninda</th>
+                <th>Presyo</th>
+                <th>Stock</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="alak-inventory-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==========================================
+         TAB 4: RECENT SALES LOGS
+         ========================================== -->
+    <div id="tab-logs" class="tab-panel" style="display: none;">
+      <section class="card table-card">
+        <div class="table-header">
+          <div>
+            <h3>🧾 Recent Sales (Ngayong Buwan)</h3>
+            <p class="table-subtext" id="sales-summary-text">0 recorded sales</p>
+          </div>
+        </div>
         <div class="table-responsive">
           <table>
             <thead>
@@ -249,39 +313,9 @@
             <tbody id="sales-body"></tbody>
           </table>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
-    <!-- Restock / Gastos History (Collapsible + Receipt Viewer) -->
-    <section class="card table-card">
-      <div class="table-header">
-        <div>
-          <h3>📉 Restock & Gastos History (Bawas sa Sales)</h3>
-          <p class="table-subtext" id="restock-summary-text">Nakatago muna • 0 restock logs</p>
-        </div>
-        <button type="button" class="btn-toggle" id="toggle-restock-btn" onclick="toggleRestockHistory()">
-          👁️ View Restock Logs
-        </button>
-      </div>
-
-      <div id="restock-collapsible" class="collapsible-body" style="display: none;">
-        <div class="table-responsive">
-          <table>
-            <thead>
-              <tr>
-                <th>Petsa</th>
-                <th>Category</th>
-                <th>Paninda</th>
-                <th>Added Qty</th>
-                <th>Gastos (Ibawas)</th>
-                <th>Resibo</th>
-              </tr>
-            </thead>
-            <tbody id="restock-body"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
   </div>
 
   <script src="app.js"></script>
