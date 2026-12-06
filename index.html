@@ -298,7 +298,7 @@
     </div>
 
     <!-- ==========================================
-         TAB 4: RECENT SALES LOGS
+         TAB 4: RECENT SALES LOGS & MONTHLY REPORT
          ========================================== -->
     <div id="tab-logs" class="tab-panel" style="display: none;">
       <section class="card table-card">
@@ -307,6 +307,9 @@
             <h3>🧾 Recent Sales (Ngayong Buwan)</h3>
             <p class="table-subtext" id="sales-summary-text">0 recorded sales</p>
           </div>
+          <button type="button" class="btn-toggle" onclick="downloadMonthlyDocReport()">
+            📄 Download Monthly Doc
+          </button>
         </div>
         <div class="table-responsive">
           <table>
@@ -324,9 +327,3 @@
         </div>
       </section>
     </div>
-
-  </div>
-
-  <script src="app.js"></script>
-</body>
-</html>
